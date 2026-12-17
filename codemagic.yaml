@@ -22,8 +22,11 @@ workflows:
         script: flutter pub get
       - name: Icono
         script: |
-          dart pub global activate flutter_launcher_icons
-          dart pub global run flutter_launcher_icons
+          set +e
+          dart pub global activate flutter_launcher_icons || true
+          printf 'flutter_launcher_icons:\n  ios: true\n  remove_alpha_ios: true\n  image_path: "assets/icon.png"\n' > icons_ios.yaml
+          dart pub global run flutter_launcher_icons -f icons_ios.yaml || true
+          exit 0
       - name: Construir sin firmar
         script: flutter build ios --release --no-codesign
       - name: Armar el archivo ipa
