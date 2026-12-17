@@ -1,0 +1,50 @@
+name: Crear app para iPhone
+
+on:
+  workflow_dispatch:
+
+jobs:
+  construir:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Poner las claves (guardadas como secreto, no se ven en el codigo)
+        env:
+          SECRETS_B64: ${{ secrets.SECRETS_DART_B64 }}
+        run: echo "$SECRETS_B64" | base64 --decode > lib/secrets.dart
+
+      - name: Crear la carpeta de iPhone
+        run: flutter create --platforms=ios --project-name pastel_reader --org com.pastel .
+
+      - name: Ajustes de iPhone
+        run: |
+          P=ios/Runner/Info.plist
+          /usr/libexec/PlistBuddy -c "Add :UIFileSharingEnabled bool true" $P || true
+          /usr/libexec/PlistBuddy -c "Add :LSSupportsOpeningDocumentsInPlace bool true" $P || true
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName 'Mi Biblioteca'" $P || /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string 'Mi Biblioteca'" $P
+
+      - run: flutter pub get
+
+      - name: Icono
+        run: |
+          dart pub global activate flutter_launcher_icons
+          dart pub global run flutter_launcher_icons
+
+      - name: Construir sin firmar
+        run: flutter build ios --release --no-codesign
+
+      - name: Armar el archivo .ipa
+        run: |
+          mkdir -p Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/
+          zip -qr MiBiblioteca.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MiBiblioteca-iPhone
+          path: MiBiblioteca.ipa
